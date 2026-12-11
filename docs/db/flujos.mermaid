@@ -1,0 +1,69 @@
+%% ============================================================================
+%% Stock Ferias - Diagramas de flujos (v1)
+%% ============================================================================
+%% Este archivo contiene 3 diagramas separados por bloques mermaid.
+%% Para renderizar, usar cada bloque por separado en mermaid.live o similar.
+%% Nota: la organización temporal se maneja por filtros de fecha en reportes,
+%% no hay módulo de eventos/jornadas en v1.
+%% ============================================================================
+
+%% ----------------------------------------------------------------------------
+%% Flujo 1: Venta desde celular vendedor
+%% ----------------------------------------------------------------------------
+flowchart TD
+    V1[Vendedor abre app móvil] --> V2[Login]
+    V2 --> V3[Busca producto por código o nombre]
+    V3 --> V4{¿Producto tiene variantes?}
+    V4 -->|sí| V5[Muestra selector de variante]
+    V4 -->|no| V6[Agrega al carrito]
+    V5 --> V6
+    V6 --> V7[Define cantidad]
+    V7 --> V8{¿Regateo / precio especial?}
+    V8 -->|sí| V9[Edita precio_aplicado del item<br/>precio_lista se mantiene]
+    V8 -->|no| V10[precio_aplicado = precio_lista]
+    V9 --> V11{¿Más productos?}
+    V10 --> V11
+    V11 -->|sí| V3
+    V11 -->|no| V12[Revisa carrito]
+    V12 --> V13{¿Cancela o edita?}
+    V13 -->|edita| V3
+    V13 -->|cancela todo| V14[Vacía carrito local]
+    V14 --> V3
+    V13 -->|enviar| V15[Toca botón Enviar pedido]
+    V15 --> V16[INSERT pedido + items<br/>fecha_pedido = hoy<br/>trigger asigna numero_orden]
+    V16 --> V17[Pantalla grande:<br/>PEDIDO #027<br/>Total: $7500]
+    V17 --> V18[Realtime: caja recibe el pedido]
+
+%% ----------------------------------------------------------------------------
+%% Flujo 2: Cobro en caja
+%% ----------------------------------------------------------------------------
+flowchart TD
+    C1[Cajero ve lista de pedidos pendientes<br/>vía Supabase Realtime] --> C2[Selecciona pedido por número de orden]
+    C2 --> C3[Ve detalle: items, cantidades, subtotal, notas]
+    C3 --> C4{¿Acción?}
+    C4 -->|cobrar| C5[Selecciona método de pago<br/>Efectivo / Transf / QR / Débito / Crédito]
+    C5 --> C6[Sistema calcula total final<br/>total_cobrado = subtotal × 1 + ajuste/100]
+    C6 --> C7[Muestra al cajero:<br/>Subtotal: $7500<br/>Recargo crédito 15%: $1125<br/>TOTAL: $8625]
+    C7 --> C8{¿Confirma cobro?}
+    C8 -->|sí| C9[UPDATE pedido:<br/>estado=cobrado, metodo_pago_id,<br/>ajuste_porcentaje_aplicado, total_cobrado]
+    C9 --> C10[Trigger genera movimientos_stock<br/>tipo=venta, cantidad negativa]
+    C10 --> C11[Stock materializado actualizado<br/>en productos/producto_variantes]
+    C11 --> C12[Pedido sale de la lista de pendientes]
+    C8 -->|cambiar método| C5
+    C4 -->|cancelar| C13[Cajero ingresa motivo]
+    C13 --> C14[UPDATE pedido: estado=cancelado]
+    C14 --> C15[Pedido sale de la lista]
+
+%% ----------------------------------------------------------------------------
+%% Flujo 3: Cancelación de pedido ya cobrado
+%% ----------------------------------------------------------------------------
+flowchart TD
+    K1[Cajero o admin busca pedido cobrado<br/>en reportes / historial] --> K2[Abre detalle del pedido]
+    K2 --> K3{¿Confirma cancelación?}
+    K3 -->|sí| K4[Ingresa motivo]
+    K4 --> K5[UPDATE pedido:<br/>estado: cobrado → cancelado]
+    K5 --> K6[Trigger detecta transición cobrado→cancelado]
+    K6 --> K7[Inserta movimientos_stock<br/>tipo=cancelacion_venta, cantidad positiva]
+    K7 --> K8[Stock materializado se incrementa<br/>productos/producto_variantes]
+    K8 --> K9[Pedido queda registrado como cancelado<br/>no se borra: trazabilidad]
+    K9 --> K10[Reportes ajustan totales por fecha]

@@ -1,0 +1,108 @@
+erDiagram
+    profiles ||--o{ pedidos : "vende"
+    profiles ||--o{ pedidos : "cobra"
+    profiles ||--o{ movimientos_stock : "registra"
+
+    pedidos ||--o{ pedido_items : "tiene"
+    pedidos }o--|| metodos_pago : "se paga con"
+    pedidos ||--o{ movimientos_stock : "genera"
+
+    categorias ||--o{ categorias : "contiene"
+    categorias ||--o{ productos : "agrupa"
+
+    productos ||--o{ producto_variantes : "tiene"
+    productos ||--o{ pedido_items : "se vende en"
+    productos ||--o{ movimientos_stock : "tiene movimientos"
+
+    producto_variantes ||--o{ pedido_items : "se vende en"
+    producto_variantes ||--o{ movimientos_stock : "tiene movimientos"
+
+    profiles {
+        uuid id PK
+        text nombre
+        text email UK
+        rol_usuario rol "admin|vendedor|cajero"
+        boolean activo
+    }
+
+    categorias {
+        bigint id PK
+        varchar nombre
+        bigint parent_id FK "null = raíz"
+        integer orden
+        varchar icono "emoji opcional"
+        boolean activo
+    }
+
+    productos {
+        bigint id PK
+        varchar codigo UK
+        varchar detalle
+        bigint categoria_id FK
+        numeric costo_unitario
+        boolean tiene_variantes
+        numeric precio_venta "null si tiene_variantes"
+        integer stock "null si tiene_variantes"
+        text barcode
+        text foto_url
+        boolean activo
+    }
+
+    producto_variantes {
+        bigint id PK
+        bigint producto_id FK
+        varchar nombre
+        numeric costo_unitario
+        numeric precio_venta
+        integer stock
+        text barcode
+        text foto_url
+        boolean activo
+    }
+
+    metodos_pago {
+        bigint id PK
+        varchar nombre UK
+        numeric ajuste_porcentaje "negativo=descuento, positivo=recargo"
+        boolean activo
+        integer orden
+    }
+
+    pedidos {
+        bigint id PK
+        date fecha_pedido "agrupa correlativo"
+        uuid vendedor_id FK
+        integer numero_orden "correlativo por fecha"
+        estado_pedido estado "pendiente|cobrado|cancelado"
+        numeric subtotal
+        bigint metodo_pago_id FK
+        numeric ajuste_porcentaje_aplicado "snapshot"
+        numeric total_cobrado
+        text notas
+        uuid cajero_id FK
+        timestamptz cobrado_at
+        timestamptz cancelado_at
+        text cancelado_motivo
+    }
+
+    pedido_items {
+        bigint id PK
+        bigint pedido_id FK
+        bigint producto_id FK
+        bigint variante_id FK "nullable"
+        integer cantidad
+        numeric precio_lista
+        numeric precio_aplicado "regateo si difiere de lista"
+    }
+
+    movimientos_stock {
+        bigint id PK
+        bigint producto_id FK
+        bigint variante_id FK "nullable"
+        tipo_movimiento tipo "venta|cancelacion_venta|ingreso|ajuste|merma"
+        integer cantidad "positivo=entra, negativo=sale"
+        text motivo
+        uuid usuario_id FK
+        bigint pedido_id FK "nullable"
+        timestamptz created_at
+    }

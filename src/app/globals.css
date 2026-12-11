@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Dark mode via clase .dark en <html> (no media query) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* react-day-picker — dark theme */
+.rdp-root {
+  --rdp-accent-color: #fb923c;
+  --rdp-accent-background-color: rgba(251, 146, 60, 0.15);
+  --rdp-range_start-color: #1c1917;
+  --rdp-range_end-color: #1c1917;
+  --rdp-range_middle-color: #e4e4e7;
+  --rdp-day_button-border-radius: 6px;
+  color: #d4d4d8;
+  font-size: 0.875rem;
+}
+
+.rdp-day_button:hover:not(:disabled) {
+  background-color: #3f3f46;
+}
