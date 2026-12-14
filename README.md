@@ -83,7 +83,7 @@ Para activarlo, en GitHub ve a *Settings → Secrets and variables → Actions* 
 | `NEXT_PUBLIC_SUPABASE_URL` | La misma URL del proyecto que usa Vercel |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | La misma clave pública que usa Vercel |
 
-Pruébalo desde *Actions → Supabase keep-alive → Run workflow*. Si una ejecución falla, GitHub envía un email al dueño del repositorio: revisa que el proyecto no esté pausado (*Restore project* en el panel de Supabase). Nunca cargues ahí la `SUPABASE_SERVICE_ROLE_KEY`: no hace falta.
+Si tu repositorio es un fork, GitHub deja los workflows apagados: actívalos en la pestaña *Actions* (*I understand my workflows, go ahead and enable them*) y, si aparece deshabilitado, en *Supabase keep-alive → Enable workflow*. Pruébalo desde *Actions → Supabase keep-alive → Run workflow*. GitHub también apaga los workflows programados de un repositorio público tras 60 días sin commits: si eso pasa, vuelve a activarlo desde la misma pantalla. Si una ejecución falla, GitHub envía un email al dueño del repositorio: revisa que el proyecto no esté pausado (*Restore project* en el panel de Supabase). Nunca cargues ahí la `SUPABASE_SERVICE_ROLE_KEY`: no hace falta.
 
 ## Tests E2E (Playwright)
 
