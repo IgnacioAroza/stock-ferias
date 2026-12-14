@@ -72,6 +72,19 @@ Abre [http://localhost:3000](http://localhost:3000). Otros comandos: `pnpm build
 3. En *Settings → Environment Variables* carga las tres variables de la sección anterior.
 4. Deploy. Antes de usarlo en una feria, entra con cada rol y prueba un pedido completo (cargar → cobrar → ver el stock).
 
+## Evitar que Supabase pause el proyecto (plan gratuito)
+
+Supabase pausa los proyectos gratuitos tras una semana sin actividad. El workflow `.github/workflows/supabase-keepalive.yml` hace consultas de solo lectura dos veces por día para evitarlo (reduce el riesgo, no lo garantiza; con el plan Pro no hace falta).
+
+Para activarlo, en GitHub ve a *Settings → Secrets and variables → Actions* del repositorio y crea dos *repository secrets*:
+
+| Secret | Valor |
+|--------|-------|
+| `NEXT_PUBLIC_SUPABASE_URL` | La misma URL del proyecto que usa Vercel |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | La misma clave pública que usa Vercel |
+
+Pruébalo desde *Actions → Supabase keep-alive → Run workflow*. Si una ejecución falla, GitHub envía un email al dueño del repositorio: revisa que el proyecto no esté pausado (*Restore project* en el panel de Supabase). Nunca cargues ahí la `SUPABASE_SERVICE_ROLE_KEY`: no hace falta.
+
 ## Tests E2E (Playwright)
 
 Corren contra un Supabase **local**, nunca contra producción: borran y crean datos.
@@ -82,6 +95,11 @@ pnpm test:setup-env   # genera .env.test.local con las credenciales locales
 pnpm test:reset-db    # aplica migraciones y seed
 pnpm test             # corre los tests (el servidor de test usa el puerto 3001)
 ```
+
+## Documentación para el negocio
+
+- [`docs/ENTREGA.md`](docs/ENTREGA.md): qué se entrega, cuentas necesarias, migración de datos, costos y checklist antes de la primera feria.
+- [`docs/MANUAL_DE_USO.md`](docs/MANUAL_DE_USO.md): uso diario por rol (vendedor, cajero, administrador).
 
 ## Documentación para desarrollo
 

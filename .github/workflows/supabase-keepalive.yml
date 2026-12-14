@@ -1,0 +1,75 @@
+name: Supabase keep-alive
+
+# Free plan projects are paused after a week without enough user database
+# activity (https://supabase.com/docs/guides/platform/free-project-pausing).
+# A single anonymous query per day proved not to be enough, so this job runs
+# twice a day and does several read-only calls: REST reads on different
+# tables (each one hits Postgres), the Auth API and a Storage bucket listing.
+# Any failing call makes the job fail, and GitHub emails the repo owner.
+# This lowers the risk of pausing but cannot guarantee it (only paid plans are
+# never paused).
+on:
+  schedule:
+    # Off-peak, odd minutes: GitHub delays or drops runs scheduled at busy times.
+    - cron: '23 3 * * *'
+    - cron: '47 15 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read-only calls to Supabase (REST, Auth, Storage)
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -u
+          failures=0
+          network_errors=0
+
+          # check <label> <path> [curl args...] -> prints status, records failures
+          check() {
+            local label="$1" path="$2"
+            shift 2
+            local status rc=0
+            status=$(curl --silent --show-error --retry 3 --retry-all-errors \
+              --max-time 20 --output /dev/null --write-out '%{http_code}' \
+              -H "apikey: $SUPABASE_KEY" "$@" "$SUPABASE_URL$path") || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::$label: curl failed (exit $rc)"
+              network_errors=$((network_errors + 1))
+              failures=$((failures + 1))
+            elif [ "$status" -ge 200 ] && [ "$status" -lt 300 ]; then
+              echo "OK   $label (HTTP $status)"
+            else
+              echo "::error::$label: unexpected HTTP $status"
+              [ "$status" -ge 500 ] && network_errors=$((network_errors + 1))
+              failures=$((failures + 1))
+            fi
+          }
+
+          # REST reads on different tables (anon sees [] where RLS requires login; still a DB query)
+          check "REST metodos_pago"  "/rest/v1/metodos_pago?select=id&limit=1"
+          check "REST categorias"    "/rest/v1/categorias?select=id&limit=1"
+          check "REST productos"     "/rest/v1/productos?select=id&limit=1"
+          check "REST pedidos"       "/rest/v1/pedidos?select=id&limit=1"
+          # Auth API
+          check "Auth settings"      "/auth/v1/settings"
+          # Storage API: list objects of the public bucket (read-only despite POST)
+          check "Storage list productos" "/storage/v1/object/list/productos" \
+            -X POST -H "Content-Type: application/json" \
+            -d '{"prefix":"","limit":1}'
+
+          if [ "$failures" -gt 0 ]; then
+            if [ "$network_errors" -gt 0 ]; then
+              echo "::error::$failures call(s) failed. The project may be paused: open the project in the Supabase dashboard and click Restore project."
+            else
+              echo "::error::$failures call(s) failed (project reachable; check API/RLS/bucket changes)."
+            fi
+            exit 1
+          fi
+          echo "All calls succeeded."
